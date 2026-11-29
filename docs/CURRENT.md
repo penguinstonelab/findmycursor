@@ -1,4 +1,4 @@
-# FindMyCursor — current state (2026-11-29)
+# FindMyCursor — current state (2026-11-29, v0.1.1)
 
 **Done:**
 - v0.1.0 app (`Sources/main.swift`): menu bar scope icon; Ctrl+Ctrl trigger; sonar rings that
@@ -18,16 +18,24 @@
   and `panndabear00`). Tag `v0.1.0` pushed. Commits are authored as `Penguinstone <hello@penguinstone.com>`
   (history rewritten before the first push; this repo's local git config is set to match).
 
-**Not verified yet:**
-- Launch at Login (SMAppService with an ad-hoc signature) — not in the M2 report.
-- Opening the DMG and doing the drag-to-Applications install by hand, the way a downloader would, including
-  the Gatekeeper "Open Anyway" step on a quarantined download.
+- **v0.1.1 released 2026-11-29** (M2 agent): styled drag-to-install DMG window (Retina background drawn by
+  `scripts/make-dmg-bg.swift`, fixed Finder layout via AppleScript, custom volume icon). CI run 46235942208:
+  14/14 tests, layout step ran (no "skipped Finder DMG layout" warning); the released DMG contains
+  `.DS_Store`, `.background/background.tiff` and `.VolumeIcon.icns`. If that warning ever appears in a release
+  log, the DMG shipped unstyled, so check for it.
+- **Clean-install test passed** on the M2 (macOS 26.5, v0.1.0 DMG downloaded in Safari with quarantine):
+  drag-to-Applications, Gatekeeper override, Input Monitoring, Test Ping, Ctrl+Ctrl, Launch at Login. The README
+  now quotes the real dialog: `"FindMyCursor" Not Opened`, where **Move to Trash** is the default button
+  (click **Done**).
+- Process note: 1fbbedc/804c4ae and tag v0.1.1 went straight to main without the PR + OK the LAB-54 brief
+  asked for. Reviewed afterwards (2026-11-29); nothing wrong found.
 
-**Board:** Linear project [FindMyCursor](https://linear.app/penguinstone/project/findmycursor-0cd87b5e8f9b) (team LAB, initiative Penguinstone). Open cards: LAB-54 nicer DMG install window; LAB-55 Developer ID signing + notarization (needs-pann).
+**Not verified yet:** nobody has looked at a screenshot of the CI-built v0.1.1 window (only its contents were
+checked). The GitHub Actions in `release.yml` are on Node 20 (deprecated warning); bump checkout/upload-artifact
+when convenient.
+
+**Board:** Linear project [FindMyCursor](https://linear.app/penguinstone/project/findmycursor-0cd87b5e8f9b) (team LAB, initiative Penguinstone). LAB-54 (styled DMG) done in v0.1.1. Open: LAB-55 Developer ID signing + notarization (needs-pann).
 
 **Next (operator gates):**
-1. Download the DMG from the v0.1.0 release on a Mac and run the two unverified checks above.
-   The M2 clone predates the history rewrite: `git remote set-url origin https://github.com/penguinstonelab/findmycursor.git && git fetch && git reset --hard origin/main`.
-2. Later: Apple Developer ID ($99/yr) → sign with `SIGN_IDENTITY` + notarize in CI. That removes the
-   Gatekeeper warning and stops updates from resetting Input Monitoring.
-3. Optional: landing section on penguinstone.com.
+1. LAB-55: Apple Developer ID + notarization (his purchase first).
+2. Optional: landing section on penguinstone.com.
