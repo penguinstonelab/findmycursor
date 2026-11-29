@@ -48,11 +48,71 @@ codesign --verify --strict "$APP"
 
 echo "==> DMG"
 STAGE="$OUT/dmg"
-mkdir -p "$STAGE"
+BG_TMP="$OUT/dmg-bg"
+RW_DMG="$OUT/$NAME-rw.dmg"
+mkdir -p "$STAGE/.background" "$BG_TMP"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+
+swift scripts/make-dmg-bg.swift "$BG_TMP"
+tiffutil -cathidpicheck "$BG_TMP/bg.png" "$BG_TMP/bg@2x.png" -out "$STAGE/.background/background.tiff" >/dev/null
+rm -rf "$BG_TMP"
+
+hdiutil create -volname "$NAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW_DMG" >/dev/null
 rm -rf "$STAGE"
+
+ATTACH_OUT="$(hdiutil attach -readwrite -noverify -noautoopen "$RW_DMG")"
+DEV="$(printf '%s\n' "$ATTACH_OUT" | awk '/\/Volumes\// {print $1; exit}')"
+MNT="$(printf '%s\n' "$ATTACH_OUT" | awk -F'\t' '/\/Volumes\// {print $NF; exit}')"
+trap 'hdiutil detach -force "$DEV" >/dev/null 2>&1 || true' EXIT
+
+SetFile -a V "$MNT/.background" 2>/dev/null || true
+
+# Configure Finder window size, Retina background, and icon positions.
+# Tolerates headless environments where Finder automation isn't available.
+if osascript <<EOF >/dev/null 2>&1
+set volAlias to POSIX file "$MNT" as alias
+set bgAlias to POSIX file "$MNT/.background/background.tiff" as alias
+tell application "Finder"
+    set volFolder to folder volAlias
+    open volFolder
+    set w to container window of volFolder
+    set current view of w to icon view
+    set toolbar visible of w to false
+    set statusbar visible of w to false
+    set bounds of w to {200, 160, 740, 508}
+    set opts to icon view options of w
+    set arrangement of opts to not arranged
+    set icon size of opts to 96
+    set text size of opts to 13
+    set background picture of opts to bgAlias
+    set position of item "$NAME.app" of w to {140, 142}
+    set position of item "Applications" of w to {400, 142}
+    close w
+    open volFolder
+    update volFolder without registering applications
+    delay 1
+    close container window of volFolder
+end tell
+EOF
+then
+  sync
+else
+  echo "Warning: skipped Finder DMG layout (headless or Finder automation unavailable)" >&2
+fi
+
+# Add custom volume icon after Finder closes so Finder does not strip it during layout.
+cp "$APP/Contents/Resources/AppIcon.icns" "$MNT/.VolumeIcon.icns"
+SetFile -a C "$MNT" 2>/dev/null || true
+SetFile -a V "$MNT/.VolumeIcon.icns" 2>/dev/null || true
+
+rm -rf "$MNT/.fseventsd" "$MNT/.Trashes" 2>/dev/null || true
+sync
+hdiutil detach "$DEV" >/dev/null || hdiutil detach -force "$DEV" >/dev/null
+trap - EXIT
+
+hdiutil convert "$RW_DMG" -format UDZO -imagekey zlib-level=9 -ov -o "$DMG" >/dev/null
+rm -f "$RW_DMG"
 [ "$SIGN_IDENTITY" = "-" ] || codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
 
 echo "Built $APP"
