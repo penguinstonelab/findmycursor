@@ -30,4 +30,25 @@ check("ctrl+key shortcut then tap does not fire", 0) { ctrl(true); key(); ctrl(f
 check("shift held cancels", 0) { ctrl(true, extra: .maskShift); ctrl(false, extra: .maskShift); ctrl(true); ctrl(false) }
 check("triple tap fires once", 1) { for _ in 0..<3 { ctrl(true); ctrl(false) } }
 check("slow then quick pair fires", 1) { ctrl(true); ctrl(false); wait(0.45); ctrl(true); ctrl(false); wait(0.05); ctrl(true); ctrl(false) }
+
+func checkBool(_ name: String, _ condition: Bool) {
+    if !condition { failures += 1 }
+    print(condition ? "PASS" : "FAIL", name)
+}
+
+let suiteName = "findmycursor.test.\(UUID().uuidString)"
+let testDefaults = UserDefaults(suiteName: suiteName)!
+
+checkBool("style defaults to standard when unset", Config.currentStyle(defaults: testDefaults) == .standard)
+testDefaults.set("bogus", forKey: Config.styleDefaultsKey)
+checkBool("invalid stored style falls back to standard", Config.currentStyle(defaults: testDefaults) == .standard)
+Config.setCurrentStyle(.stupidExtraLarge, defaults: testDefaults)
+checkBool("selected style persists in defaults", Config.currentStyle(defaults: testDefaults) == .stupidExtraLarge)
+testDefaults.removePersistentDomain(forName: suiteName)
+
+let specs = Config.PingStyle.allCases.map(\.spec)
+checkBool("all styles have positive ring duration and growing diameter",
+          specs.allSatisfy { $0.ringDuration > 0 && $0.ringCount >= 1 } &&
+          zip(specs, specs.dropFirst()).allSatisfy { $0.ringDiameter < $1.ringDiameter })
+
 exit(failures == 0 ? 0 : 1)

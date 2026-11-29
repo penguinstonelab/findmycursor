@@ -5,7 +5,7 @@ neon sonar rings around your mouse pointer, on whichever display it's on.
 
 - Lives in the menu bar (scope icon), no Dock icon, no window.
 - Trigger: tap **Control** twice quickly (left or right). It ignores Control used as part of a shortcut.
-- Menu: **Test Ping**, **Launch at Login**, **Quit**.
+- Menu: **Test Ping**, ring size (**Standard** / **Large** / **Extra Large** / **Stupid Extra Large** / **Mega Stupid Extra Large** / **Ultra Mega Stupid Extra Large**), **Launch at Login**, **Quit**.
 - One small universal app (Apple Silicon + Intel), macOS 13 Ventura or later.
 
 ## Install

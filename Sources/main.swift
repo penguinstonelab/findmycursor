@@ -10,15 +10,62 @@ import ServiceManagement
 enum Config {
     static let doubleTapWindow: TimeInterval = 0.35   // max gap between release #1 and press #2
     static let maxHold: TimeInterval = 0.35           // a longer hold is a shortcut, not a tap
-    static let ringDiameter: CGFloat = 160
-    static let totalDuration: CFTimeInterval = 0.65
-    static let ringCount = 3
-    static let ringStagger: CFTimeInterval = 0.1
+    static let styleDefaultsKey = "pingStyle"
     static let colors: [NSColor] = [
         NSColor(srgbRed: 0.22, green: 1.0, blue: 0.08, alpha: 1), // neon green
         NSColor(srgbRed: 0.0, green: 1.0, blue: 1.0, alpha: 1),   // cyan
-        NSColor(srgbRed: 0.22, green: 1.0, blue: 0.08, alpha: 1),
     ]
+
+    struct StyleSpec {
+        let title: String
+        let ringDiameter: CGFloat
+        let ringCount: Int
+        let totalDuration: CFTimeInterval
+        let ringStagger: CFTimeInterval
+        let lineWidth: CGFloat
+
+        var ringDuration: CFTimeInterval {
+            totalDuration - ringStagger * Double(ringCount - 1)
+        }
+    }
+
+    enum PingStyle: String, CaseIterable {
+        case standard
+        case large
+        case extraLarge
+        case stupidExtraLarge
+        case megaStupidExtraLarge
+        case ultraMegaStupidExtraLarge
+
+        var spec: StyleSpec {
+            switch self {
+            case .standard:
+                return StyleSpec(title: "Standard", ringDiameter: 160, ringCount: 3, totalDuration: 0.65, ringStagger: 0.10, lineWidth: 4)
+            case .large:
+                return StyleSpec(title: "Large", ringDiameter: 420, ringCount: 5, totalDuration: 0.95, ringStagger: 0.10, lineWidth: 5)
+            case .extraLarge:
+                return StyleSpec(title: "Extra Large", ringDiameter: 900, ringCount: 6, totalDuration: 1.25, ringStagger: 0.11, lineWidth: 6)
+            case .stupidExtraLarge:
+                return StyleSpec(title: "Stupid Extra Large", ringDiameter: 1800, ringCount: 8, totalDuration: 1.65, ringStagger: 0.11, lineWidth: 8)
+            case .megaStupidExtraLarge:
+                return StyleSpec(title: "Mega Stupid Extra Large", ringDiameter: 3600, ringCount: 10, totalDuration: 2.15, ringStagger: 0.11, lineWidth: 10)
+            case .ultraMegaStupidExtraLarge:
+                return StyleSpec(title: "Ultra Mega Stupid Extra Large", ringDiameter: 7200, ringCount: 12, totalDuration: 2.75, ringStagger: 0.11, lineWidth: 12)
+            }
+        }
+    }
+
+    static func currentStyle(defaults: UserDefaults = .standard) -> PingStyle {
+        guard let raw = defaults.string(forKey: styleDefaultsKey),
+              let style = PingStyle(rawValue: raw) else {
+            return .standard
+        }
+        return style
+    }
+
+    static func setCurrentStyle(_ style: PingStyle, defaults: UserDefaults = .standard) {
+        defaults.set(style.rawValue, forKey: styleDefaultsKey)
+    }
 }
 
 // MARK: - Double-tap Control detector
@@ -84,18 +131,18 @@ final class DoubleControlDetector {
 final class PingOverlay {
     private var windows: [NSWindow] = []
 
-    func ping() {
+    func ping(style: Config.StyleSpec = Config.currentStyle().spec) {
         let mouse = NSEvent.mouseLocation
-        let r = Config.ringDiameter / 2 + 8
+        let r = style.ringDiameter / 2 + style.lineWidth + 8
         let ringRect = NSRect(x: mouse.x - r, y: mouse.y - r, width: r * 2, height: r * 2)
 
         // One window per display the rings touch, so pings near a screen edge still look right.
         for screen in NSScreen.screens where screen.frame.intersects(ringRect) {
-            show(at: mouse, on: screen)
+            show(at: mouse, on: screen, style: style)
         }
     }
 
-    private func show(at globalPoint: NSPoint, on screen: NSScreen) {
+    private func show(at globalPoint: NSPoint, on screen: NSScreen, style: Config.StyleSpec) {
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.setFrame(screen.frame, display: false)
         window.isOpaque = false
@@ -112,7 +159,7 @@ final class PingOverlay {
         guard let root = view.layer else { return }
 
         let center = CGPoint(x: globalPoint.x - screen.frame.minX, y: globalPoint.y - screen.frame.minY)
-        let ringDuration = Config.totalDuration - Config.ringStagger * Double(Config.ringCount - 1)
+        let ringDuration = style.ringDuration
         let start = CACurrentMediaTime()
 
         CATransaction.begin()
@@ -122,37 +169,37 @@ final class PingOverlay {
             self?.windows.removeAll { $0 === window }
         }
 
-        for i in 0..<Config.ringCount {
+        for i in 0..<style.ringCount {
             let ring = CAShapeLayer()
             ring.frame = root.bounds
             ring.fillColor = nil
             ring.strokeColor = Config.colors[i % Config.colors.count].cgColor
-            ring.lineWidth = 4
+            ring.lineWidth = style.lineWidth
             ring.opacity = 0
             // Dark halo keeps the neon visible on white backgrounds.
             ring.shadowColor = NSColor.black.cgColor
             ring.shadowOpacity = 0.7
-            ring.shadowRadius = 2
+            ring.shadowRadius = max(2, style.lineWidth / 2)
             ring.shadowOffset = .zero
             root.addSublayer(ring)
 
-            let from = circle(center: center, diameter: 12)
-            let to = circle(center: center, diameter: Config.ringDiameter)
+            let from = circle(center: center, diameter: style.ringDiameter)
+            let to = circle(center: center, diameter: 12)
             ring.path = to
 
-            let grow = CABasicAnimation(keyPath: "path")
-            grow.fromValue = from
-            grow.toValue = to
-            grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            let shrink = CABasicAnimation(keyPath: "path")
+            shrink.fromValue = from
+            shrink.toValue = to
+            shrink.timingFunction = CAMediaTimingFunction(name: .easeOut)
 
             let fade = CAKeyframeAnimation(keyPath: "opacity")
-            fade.values = [1, 1, 0]
-            fade.keyTimes = [0, 0.35, 1]
+            fade.values = [0, 1, 1, 0]
+            fade.keyTimes = [0, 0.15, 0.85, 1]
 
             let group = CAAnimationGroup()
-            group.animations = [grow, fade]
+            group.animations = [shrink, fade]
             group.duration = ringDuration
-            group.beginTime = start + Config.ringStagger * Double(i)
+            group.beginTime = start + style.ringStagger * Double(i)
             group.isRemovedOnCompletion = true
             ring.add(group, forKey: "ping")
         }
@@ -205,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let overlay = PingOverlay()
     private var permissionItem: NSMenuItem!
+    private var styleItems: [Config.PingStyle: NSMenuItem] = [:]
     private var loginItem: NSMenuItem!
     private var retryTimer: Timer?
 
@@ -223,6 +271,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Test Ping", action: #selector(testPing), keyEquivalent: "").target = self
         permissionItem = menu.addItem(withTitle: "Grant Keyboard Access…", action: #selector(openPermissionSettings), keyEquivalent: "")
         permissionItem.target = self
+        menu.addItem(.separator())
+        for style in Config.PingStyle.allCases {
+            let item = menu.addItem(withTitle: style.spec.title, action: #selector(selectStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            styleItems[style] = item
+        }
         menu.addItem(.separator())
         loginItem = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         loginItem.target = self
@@ -268,10 +323,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshMenu() {
         permissionItem.isHidden = eventTap != nil
+        let active = Config.currentStyle()
+        for (style, item) in styleItems {
+            item.state = style == active ? .on : .off
+        }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     func menuWillOpen(_ menu: NSMenu) { refreshMenu() }
+
+    @objc private func selectStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let style = Config.PingStyle(rawValue: raw) else { return }
+        Config.setCurrentStyle(style)
+        refreshMenu()
+        testPing()
+    }
 
     @objc private func testPing() {
         // Let the menu close first so the rings aren't drawn under it.

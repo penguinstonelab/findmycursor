@@ -63,5 +63,9 @@ if [ "${1:-}" = "--install" ]; then
   pkill -x "$NAME" 2>/dev/null || true
   rm -rf "/Applications/$NAME.app"
   cp -R "$APP" /Applications/
+  if [ "$SIGN_IDENTITY" = "-" ]; then
+    # Ad-hoc signatures change each build; clear the stale Input Monitoring entry so macOS records the new cdhash.
+    tccutil reset ListenEvent com.penguinstone.findmycursor >/dev/null 2>&1 || true
+  fi
   open "/Applications/$NAME.app"
 fi
