@@ -23,6 +23,8 @@
 - Opening the DMG and doing the drag-to-Applications install by hand, the way a downloader would, including
   the Gatekeeper "Open Anyway" step on a quarantined download.
 
+**Board:** Linear project [FindMyCursor](https://linear.app/penguinstone/project/findmycursor-0cd87b5e8f9b) (team LAB, initiative Penguinstone). Open cards: LAB-54 nicer DMG install window; LAB-55 Developer ID signing + notarization (needs-pann).
+
 **Next (operator gates):**
 1. Download the DMG from the v0.1.0 release on a Mac and run the two unverified checks above.
    The M2 clone predates the history rewrite: `git remote set-url origin https://github.com/penguinstonelab/findmycursor.git && git fetch && git reset --hard origin/main`.
