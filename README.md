@@ -14,9 +14,9 @@ neon sonar rings around your mouse pointer, on whichever display it's on.
 2. Open it and drag **FindMyCursor** onto **Applications**.
 3. Open FindMyCursor from Applications.
 
-**"Apple could not verify…" warning:** this build is not notarized yet. Click **Done**, then open
-**System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to FindMyCursor.
-Or, in Terminal:
+**"Apple could not verify…" warning:** this build is not notarized yet, so macOS shows **"FindMyCursor" Not Opened**.
+Click **Done** (not **Move to Trash**), then open **System Settings → Privacy & Security**, scroll down and click
+**Open Anyway** next to FindMyCursor, and confirm **Open Anyway** again. Or, in Terminal:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/FindMyCursor.app
